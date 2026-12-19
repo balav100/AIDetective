@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: mr-sherlock
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: SHERLOCK_PROFILE
+        value: cloud
+      - key: SHERLOCK_ADMIN_USER
+        value: investigator
+      - key: SHERLOCK_ADMIN_PASSWORD
+        sync: false
+      - key: SHERLOCK_MAX_UPLOAD_MB
+        value: "10"

@@ -1,0 +1,1 @@
+"""Mr. Sherlock investigation service."""

@@ -1,0 +1,12 @@
+.git
+.deps
+.ml-deps
+.venv
+data
+test-data
+frontend/node_modules
+frontend/dist
+portal-b/qa-browser
+**/__pycache__
+*.zip
+.env*

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Mr. Sherlock · Research archive</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="sidebar">
+      <div class="identity">
+        <strong>Mr. Sherlock</strong><span>Portal B · Research</span>
+      </div>
+      <nav aria-label="Research sections">
+        <a href="#overview">Overview</a><a href="#paper">Journal manuscript</a
+        ><a href="#history">Research history</a>
+        <a href="#experiments">Experimental results</a
+        ><a href="#figures">Figure gallery</a
+        ><a href="#verification">Verification and limitations</a
+        ><a href="#archive">Research library</a>
+      </nav>
+      <div class="sidebar-foot">
+        Independent research archive<br />Local, read-only access
+      </div>
+    </aside>
+    <main id="main" tabindex="-1">
+      <header class="top">
+        <span>Research workspace</span
+        ><span id="status" role="status">Loading archive…</span>
+      </header>
+      <div id="view"></div>
+    </main>
+    <dialog id="preview">
+      <header>
+        <strong id="preview-title"></strong
+        ><button id="close-preview" type="button">Close</button>
+      </header>
+      <pre id="preview-text"></pre>
+    </dialog>
+  </body>
+</html>
