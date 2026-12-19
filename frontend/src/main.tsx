@@ -2,6 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowUpRight,
+  LayoutDashboard,
+  Eye,
+  EyeOff,
+  Maximize,
+  Minus,
   ArrowLeft,
   ArrowRight,
   Archive,
@@ -162,6 +167,9 @@ function App() {
   const [session, setSession] = useState<any>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
+    [visiblePassword, setVisiblePassword] = useState(false),
+    [command, setCommand] = useState(false),
+    [commandQuery, setCommandQuery] = useState(""),
     [screen, setScreen] = useState(location.hash.slice(1) || "home"),
     [cases, setCases] = useState<any[]>([]),
     [caseId, setCaseId] = useState(
@@ -175,7 +183,23 @@ function App() {
     addEventListener("hashchange", listener);
     return () => removeEventListener("hashchange", listener);
   }, []);
+  const commandRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => {
+      if (session?.user && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault(); setCommand(v => !v);
+      }
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, [session?.user]);
+  useEffect(() => {
+    const dialog = commandRef.current;
+    if (command && dialog && !dialog.open) dialog.showModal();
+    else if (!command && dialog?.open) dialog.close();
+  }, [command]);
   const nav = (s: string) => {
+    setCommand(false); setCommandQuery("");
     location.hash = s;
     setScreen(s);
   };
@@ -275,15 +299,15 @@ function App() {
             </label>
             <label>
               Password
-              <input
+              <div className="password-field"><input
                 name="password"
-                type="password"
+                type={visiblePassword ? "text" : "password"}
                 required
                 minLength={12}
                 autoComplete={
                   session.setup_available ? "new-password" : "current-password"
                 }
-              />
+              /><button type="button" className="icon-btn" aria-label={visiblePassword ? "Hide password" : "Show password"} onClick={() => setVisiblePassword(v => !v)}>{visiblePassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
             </label>
             {session.setup_available && (
               <small>Use at least 12 characters.</small>
@@ -326,25 +350,26 @@ function App() {
             className={screen === "home" ? "active" : ""}
             onClick={() => nav("home")}
           >
-            Home
+            <LayoutDashboard size={16}/> Home
           </button>
           <button
-            className={screen === "cases" || screen === "case" ? "active" : ""}
+            className={["cases", "case", "case-new"].includes(screen) ? "active" : ""}
             onClick={() => {
               refresh();
               nav("cases");
             }}
           >
-            Investigations
+            <FolderOpen size={16}/> Investigations
           </button>
           <button
             className={screen === "research" ? "active" : ""}
             onClick={() => nav("research")}
           >
-            Research
+            <BookOpen size={16}/> Research
           </button>
         </nav>
         <div className="account">
+          <button className="command-trigger" title="Quick navigation (Ctrl+K)" onClick={() => setCommand(true)}><Search size={17}/><span>Quick find</span><kbd>Ctrl K</kbd></button>
           <span className="avatar">
             {session.user.username.slice(0, 1).toUpperCase()}
           </span>
@@ -359,6 +384,10 @@ function App() {
           </button>
         </div>
       </header>
+      <dialog ref={commandRef} className="command-dialog" onClose={() => setCommand(false)} onCancel={() => setCommand(false)} aria-label="Quick navigation">
+        <div className="command-search"><Search size={20}/><input aria-label="Find a workspace or case" placeholder="Find a workspace or case…" value={commandQuery} onChange={e=>setCommandQuery(e.target.value)} autoFocus/><button className="icon-btn" onClick={()=>setCommand(false)} aria-label="Close search"><X size={18}/></button></div>
+        <div className="command-results">{[{title:"Home", target:"home"},{title:"Investigations",target:"cases"},{title:"New investigation",target:"case-new"},{title:"Research archive",target:"research"},...cases.map(c=>({title:c.title,target:"case",id:c.id}))].filter(x=>x.title.toLowerCase().includes(commandQuery.toLowerCase())).map((x:any)=><button key={x.id || x.target} onClick={()=>{if(x.id)setCaseId(x.id);nav(x.target);}}><FolderOpen size={16}/><span>{x.title}</span><ArrowRight size={15}/></button>)}</div>
+      </dialog>
       {session.profile === "cloud" && (
         <div className="cloud-banner">
           <Shield size={15} /> Cloud demo · Data may be lost on restart. Local
@@ -396,6 +425,12 @@ function App() {
                 year: "numeric",
               })}
             </div>
+          </div>
+          <div className="workspace-stats" aria-label="Investigation summary">
+            <div><FolderOpen size={18}/><span>Registered cases<strong>{cases.length}</strong></span></div>
+            <div><Workflow size={18}/><span>In progress<strong>{cases.filter(c=>c.status!=="submitted").length}</strong></span></div>
+            <div><Database size={18}/><span>Preserved artifacts<strong>{cases.reduce((n,c)=>n+(c.evidence_count||0),0)}</strong></span></div>
+            <div><Check size={18}/><span>Submitted cases<strong>{cases.filter(c=>c.status==="submitted").length}</strong></span></div>
           </div>
           <div className="portal-grid">
             <article className="portal-card investigation-card">
@@ -489,9 +524,7 @@ function App() {
                 ))}
               </div>
             ) : (
-              <Empty>
-                No investigations registered. Create your first case to begin.
-              </Empty>
+              <div className="empty home-empty"><FolderOpen size={32}/><strong>No investigations registered</strong><p>Register a case to begin collecting and examining evidence.</p><Button onClick={()=>nav("case-new")}><Plus size={16}/> New investigation</Button></div>
             )}
           </section>
         </main>
@@ -507,6 +540,8 @@ function App() {
         />
       ) : (
         <CaseList
+          key={screen}
+          initiallyOpen={screen === "case-new"}
           cases={cases}
           onOpen={(id) => {
             setCaseId(id);
@@ -587,15 +622,21 @@ function CaseList({
   cases,
   onOpen,
   refresh,
+  initiallyOpen = false,
 }: {
+  initiallyOpen?: boolean;
   cases: any[];
   onOpen: (id: string) => void;
   refresh: () => void;
 }) {
-  const [show, setShow] = useState(false),
+  const [show, setShow] = useState(initiallyOpen),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [q, setQ] = useState("");
+    [q, setQ] = useState(""),
+    [statusFilter, setStatusFilter] = useState(""),
+    [sort, setSort] = useState("newest");
+  const filtered = cases.filter(c=>(c.title+" "+c.description).toLowerCase().includes(q.toLowerCase()) && (!statusFilter || c.status===statusFilter)).sort((a,b)=>sort==="title"?a.title.localeCompare(b.title):sort==="oldest"?Date.parse(a.created)-Date.parse(b.created):Date.parse(b.created)-Date.parse(a.created));
+  useEffect(()=>{if(!show)return;const listener=(e:KeyboardEvent)=>{if(e.key==="Escape")setShow(false)};window.addEventListener("keydown",listener);return()=>window.removeEventListener("keydown",listener)},[show]);
   const create = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
@@ -638,16 +679,10 @@ function CaseList({
             placeholder="Search cases"
           />
         </label>
-        <span>{cases.length} cases</span>
+        <div className="list-controls"><select aria-label="Filter by case status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option>{[...new Set(cases.map(c=>c.status))].map(s=><option key={s} value={s}>{human(s)}</option>)}</select><select aria-label="Sort cases" value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select><span aria-live="polite">{filtered.length} of {cases.length} cases</span></div>
       </div>
       <div className="case-grid">
-        {cases
-          .filter((c) =>
-            (c.title + " " + c.description)
-              .toLowerCase()
-              .includes(q.toLowerCase()),
-          )
-          .map((c) => (
+        {filtered.map((c) => (
             <button
               className="case-card"
               key={c.id}
@@ -673,6 +708,7 @@ function CaseList({
             </button>
           ))}
       </div>
+      {!!cases.length && !filtered.length && <div className="empty"><p>No matching cases.</p><Button kind="outline" onClick={()=>{setQ("");setStatusFilter("")}}>Clear filters</Button></div>}
       {!cases.length && (
         <Empty>
           There are no registered investigations. Use “New investigation” to
@@ -723,6 +759,8 @@ function CaseList({
 
 function Graph({ data }: { data: any }) {
   const ref = useRef<HTMLDivElement>(null);
+  const graph = useRef<cytoscape.Core | null>(null);
+  const [node,setNode] = useState<any>(null);
   useEffect(() => {
     if (!ref.current || !data?.nodes?.length) return;
     const cy = cytoscape({
@@ -778,10 +816,12 @@ function Graph({ data }: { data: any }) {
       minZoom: 0.2,
       maxZoom: 3,
     });
-    return () => cy.destroy();
-  }, [data]);
+    graph.current=cy;
+    cy.on("tap", "node", event=>{setNode(event.target.data());});
+    return () => {cy.destroy();graph.current=null;};
+  }, [JSON.stringify(data)]);
   return data?.nodes?.length ? (
-    <div className="graph-box" ref={ref} />
+    <section className="graph-panel"><div className="graph-toolbar"><div className="graph-key"><span className="key-dot evidence-dot"/> Evidence <span className="key-dot"/> Observation</div><div className="graph-actions"><button className="icon-btn" aria-label="Zoom out" onClick={()=>{const c=graph.current;if(c)c.zoom(c.zoom()/1.25)}}><Minus size={17}/></button><button className="icon-btn" aria-label="Zoom in" onClick={()=>{const c=graph.current;if(c)c.zoom(c.zoom()*1.25)}}><Plus size={17}/></button><button className="icon-btn" aria-label="Fit graph" onClick={()=>graph.current?.fit(undefined,35)}><Maximize size={17}/></button></div></div><div className="graph-box" ref={ref}/>{node && <div className="graph-inspector"><strong>{node.label || node.id}</strong><span>{human(node.kind || "node")}</span><button className="icon-btn" onClick={()=>setNode(null)} aria-label="Dismiss node details"><X size={16}/></button></div>}</section>
   ) : (
     <Empty>No graph nodes yet. Examine evidence first.</Empty>
   );

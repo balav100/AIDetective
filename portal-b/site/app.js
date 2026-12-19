@@ -214,6 +214,14 @@ function render() {
   }
   if (route === "archive") {
     filterArchive();
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.textContent = "Clear filters";
+    reset.addEventListener("click", () => {
+      ["search", "phase", "kind"].forEach(id => document.getElementById(id).value = "");
+      filterArchive();
+    });
+    view.querySelector(".toolbar").append(reset);
     ["search", "phase", "kind"].forEach((id) =>
       document
         .getElementById(id)
@@ -223,6 +231,32 @@ function render() {
   window.scrollTo(0, 0);
 }
 const dialog = document.getElementById("preview");
+const figureDialog = document.getElementById("figure-preview");
+let figureIndex = 0;
+function showFigure(index) {
+  if (!data?.figures?.length) return;
+  figureIndex = (index + data.figures.length) % data.figures.length;
+  const f = data.figures[figureIndex];
+  document.getElementById("figure-title").textContent = f.figure.replace(/^Fig\d+_/, "").replaceAll("_", " ");
+  document.getElementById("figure-image").src = f.png;
+  document.getElementById("figure-image").alt = f.caption;
+  document.getElementById("figure-caption").textContent = f.caption + " | Source: " + f.sources;
+  document.getElementById("figure-position").textContent = `${figureIndex + 1} / ${data.figures.length}`;
+  document.getElementById("figure-download").href = f.png;
+  if (!figureDialog.open) figureDialog.showModal();
+}
+document.getElementById("close-figure").addEventListener("click", () => figureDialog.close());
+document.getElementById("previous-figure").addEventListener("click", () => showFigure(figureIndex - 1));
+document.getElementById("next-figure").addEventListener("click", () => showFigure(figureIndex + 1));
+figureDialog.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); showFigure(figureIndex + (e.key === "ArrowRight" ? 1 : -1)); }
+});
+view.addEventListener("click", e => {
+  const anchor = e.target.closest(".figure-grid article > a");
+  if (!anchor || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const index = data.figures.findIndex(f => f.png === anchor.getAttribute("href"));
+  if (index >= 0) { e.preventDefault(); showFigure(index); }
+});
 document
   .getElementById("close-preview")
   .addEventListener("click", () => dialog.close());
